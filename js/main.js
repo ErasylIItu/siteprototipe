@@ -166,7 +166,15 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('input', e => exInput(e));
 document.addEventListener('change', exFile);
-window.addEventListener('hashchange', () => { closeMenu(); if ($('#modal-root .overlay') && !G) closeModal(); render(); const h = location.hash.split('#')[2]; if (h) setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: 'center' }), 60); });
+window.addEventListener('hashchange', () => {
+  closeMenu();
+  if ($('#modal-root .overlay') && !G) closeModal();
+  render();
+  const exercise = route().q.exercise;
+  const h = location.hash.split('#')[2];
+  if (exercise && LP) requestAnimationFrame(() => scrollToLessonExercise(exercise));
+  else if (h) setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: 'center' }), 60);
+});
 
 /* cross-tab live sync: teacher and student in two tabs see each other's changes */
 window.addEventListener('storage', e => {

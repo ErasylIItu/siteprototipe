@@ -433,7 +433,6 @@ function checkEx(k) {
 function afterAnswer(ctx) {
   if (ctx.mode !== 'student') return;
   const p = $('#lesson-progress'); if (p && typeof lessonProgressHtml === 'function') p.outerHTML = lessonProgressHtml();
-  if (typeof lessonCompleteCheck === 'function') setTimeout(lessonCompleteCheck, 450);
 }
 
 /* ---------- voice recording ---------- */
@@ -582,6 +581,48 @@ const EXACT = {
   'w-add': el => { addWord(me().id, el.dataset.t, el.dataset.tr, currentLessonId()); const k = kOf(el); if (k) refreshEx(k); },
   'ex-game': el => { const k = kOf(el); const { ex, ctx } = REG[k]; startGame(ex.data.game, ex.data.words.map(([t, tr]) => ({ term: t, tr })), { title: ex.title, onDone: (score, total) => { if (ctx.mode !== 'view') { setA(k, ctx, { done: true, score, total, at: Date.now() }); refreshEx(k); afterAnswer(ctx); } } }); },
 };
+function positionGapMenu(menu) {
+  const trigger = menu.parentElement?.querySelector('.gap-trigger');
+  if (!trigger) return;
+  const anchor = trigger.getBoundingClientRect();
+  const view = window.visualViewport;
+  const left = (view?.offsetLeft ?? 0) + 8;
+  const right = (view?.offsetLeft ?? 0) + (view?.width ?? innerWidth) - 8;
+  const top = Math.max(view?.offsetTop ?? 0, $('.top')?.getBoundingClientRect().bottom ?? 0) + 8;
+  const nav = $('.bottom-nav');
+  const navTop = nav?.getBoundingClientRect().height ? nav.getBoundingClientRect().top : Infinity;
+  const bottom = Math.min((view?.offsetTop ?? 0) + (view?.height ?? innerHeight), navTop) - 8;
+  menu.style.maxWidth = `${Math.max(0, right - left)}px`;
+  const width = menu.getBoundingClientRect().width;
+  const gap = 6, naturalHeight = menu.scrollHeight + 2;
+  const below = bottom - Math.max(top, anchor.bottom + gap);
+  const above = Math.min(bottom, anchor.top - gap) - top;
+  const placeAbove = below < naturalHeight && above > below;
+  const height = Math.min(naturalHeight, Math.max(0, placeAbove ? above : below), 312);
+  const y = placeAbove ? Math.max(top, Math.min(bottom, anchor.top - gap) - height) : Math.max(top, anchor.bottom + gap);
+  menu.style.maxHeight = `${height}px`;
+  menu.style.left = `${Math.max(left, Math.min(anchor.left, right - width))}px`;
+  menu.style.top = `${y}px`;
+  menu.dataset.positioned = '';
+}
+document.addEventListener('toggle', event => {
+  const menu = event.target;
+  if (!menu.matches?.('.gap-menu')) return;
+  if (menu.matches(':popover-open')) positionGapMenu(menu);
+  else delete menu.dataset.positioned;
+}, true);
+let gapMenuFrame = 0;
+function scheduleGapMenuPosition(event) {
+  if (event.target.closest?.('.gap-menu') || gapMenuFrame) return;
+  gapMenuFrame = requestAnimationFrame(() => {
+    gapMenuFrame = 0;
+    const menu = $('.gap-menu:popover-open');
+    if (menu) positionGapMenu(menu);
+  });
+}
+window.addEventListener('scroll', scheduleGapMenuPosition, { capture: true, passive: true });
+window.addEventListener('resize', scheduleGapMenuPosition, { passive: true });
+window.visualViewport?.addEventListener('resize', scheduleGapMenuPosition, { passive: true });
 document.addEventListener('keydown', event => {
   const trigger = event.target.closest('.gap-trigger[popovertarget]');
   const menu = trigger ? document.getElementById(trigger.getAttribute('popovertarget')) : event.target.closest('.gap-menu');
@@ -594,7 +635,7 @@ document.addEventListener('keydown', event => {
   const items = [...menu.querySelectorAll('button')];
   if (!items.length) return;
   event.preventDefault();
-  if (!menu.matches(':popover-open')) menu.showPopover({ source: trigger });
+  if (!menu.matches(':popover-open')) { menu.showPopover({ source: trigger }); positionGapMenu(menu); }
   const current = items.indexOf(event.target);
   let index = 0;
   if (event.key === 'End' || (event.key === 'ArrowUp' && current < 0)) index = items.length - 1;
